@@ -23,22 +23,22 @@ export default function HomePage() {
   const featuredProducts = products.slice(0, 6);
   const heroProduct = products[0];
 
-const jewelleryList = products.filter((p) => {
-  const filterType = subTypeFilter.trim().toLowerCase();
-  const productCategory = (p.category || "").trim().toLowerCase();
-  const productSubType = (p.subType || "").trim().toLowerCase();
+  const jewelleryList = products.filter((p) => {
+    const filterType = subTypeFilter.trim().toLowerCase();
+    const productCategory = (p.category || "").trim().toLowerCase();
+    const productSubType = (p.subType || "").trim().toLowerCase();
 
-  const matchType =
-    filterType === "all" ||
-    productCategory === filterType ||
-    (!productCategory && productSubType === filterType);
+    const matchType =
+      filterType === "all" ||
+      productCategory === filterType ||
+      (!productCategory && productSubType === filterType);
 
-  const filterMat = materialFilter.trim().toLowerCase();
-  const productMat = (p.material || "").trim().toLowerCase();
-  const matchMat = filterMat === "all" || productMat === filterMat;
+    const filterMat = materialFilter.trim().toLowerCase();
+    const productMat = (p.material || "").trim().toLowerCase();
+    const matchMat = filterMat === "all" || productMat === filterMat;
 
-  return matchType && matchMat;
-});
+    return matchType && matchMat;
+  });
 
   return (
     <main className="max-w-6xl mx-auto px-4 md:px-8 py-6 space-y-10">

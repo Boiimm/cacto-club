@@ -39,12 +39,18 @@ function ShopContent() {
   }, [products]);
 
   const filtered = products.filter((p) => {
+    const filterCat = category.trim().toLowerCase();
+    const productCat = (p.category || "").trim().toLowerCase();
+    const productSub = (p.subType || "").trim().toLowerCase();
+
     const matchCat =
-      category === "All" ||
-      p.category?.toLowerCase() === category.toLowerCase() ||
-      p.subType?.toLowerCase() === category.toLowerCase();
-    const matchMat =
-      material === "All" || p.material?.toLowerCase() === material.toLowerCase();
+      filterCat === "all" ||
+      productCat === filterCat ||
+      (!productCat && productSub === filterCat);
+
+    const filterMat = material.trim().toLowerCase();
+    const productMat = (p.material || "").trim().toLowerCase();
+    const matchMat = filterMat === "all" || productMat === filterMat;
     const matchPrice = p.price <= maxPrice;
     return matchCat && matchMat && matchPrice;
   });

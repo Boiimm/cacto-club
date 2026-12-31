@@ -118,7 +118,6 @@ export default function CartPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-            {/* Cart Items */}
             <div className="space-y-4 md:col-span-2">
               {cart.map((item: CartItem) => (
                 <div
@@ -166,7 +165,6 @@ export default function CartPage() {
               )}
             </div>
 
-            {/* Checkout Form */}
             <form
               onSubmit={handleCheckout}
               noValidate
