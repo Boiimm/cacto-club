@@ -40,6 +40,19 @@ const splitMediaSources = (raw: string): string[] => {
     .filter(Boolean);
 };
 
+const getStatusBadgeClass = (status: string) => {
+  switch (status) {
+    case "Delivered":
+      return "border-emerald-200 bg-emerald-50 text-emerald-800";
+    case "Shipped":
+      return "border-blue-200 bg-blue-50 text-blue-800";
+    case "Cancelled":
+      return "border-red-200 bg-red-50 text-red-700";
+    default:
+      return "border-amber-200 bg-amber-50 text-amber-800";
+  }
+};
+
 export default function AdminDashboardPage() {
   const sheetUrl = process.env.NEXT_PUBLIC_GOOGLE_SHEETS_URL || "";
 
@@ -48,6 +61,7 @@ export default function AdminDashboardPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [loginUser, setLoginUser] = useState("");
   const [loginPass, setLoginPass] = useState("");
+  const [showLoginPass, setShowLoginPass] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
@@ -60,6 +74,13 @@ export default function AdminDashboardPage() {
   const [toast, setToast] = useState("");
   const [newOrderAlert, setNewOrderAlert] = useState(false);
   const prevOrdersCountRef = useRef<number | null>(null);
+
+  // Search & Filter state
+  const [productSearch, setProductSearch] = useState("");
+  const [productCatFilter, setProductCatFilter] = useState("All");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("All");
+  const [showPasswords, setShowPasswords] = useState(false);
 
   // Product Form Modal
   const [showProductForm, setShowProductForm] = useState(false);
@@ -172,18 +193,14 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     const saved = localStorage.getItem(SESSION_KEY);
-    if (saved) {
-      setCurrentUser(saved);
-    }
+    if (saved) setCurrentUser(saved);
     setAuthChecked(true);
   }, []);
 
   useEffect(() => {
     if (!currentUser) return;
     fetchAllFromSheets();
-    const interval = setInterval(() => {
-      fetchAllFromSheets();
-    }, 20000);
+    const interval = setInterval(fetchAllFromSheets, 20000);
     return () => clearInterval(interval);
   }, [currentUser, fetchAllFromSheets]);
 
@@ -452,14 +469,23 @@ export default function AdminDashboardPage() {
 
             <div>
               <label className="mb-1 block text-xs font-medium">Password</label>
-              <input
-                type="password"
-                value={loginPass}
-                onChange={(e) => setLoginPass(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3.5 py-2.5 text-sm outline-none focus:border-[#231f1d]"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showLoginPass ? "text" : "password"}
+                  value={loginPass}
+                  onChange={(e) => setLoginPass(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3.5 py-2.5 pr-14 text-sm outline-none focus:border-[#231f1d]"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPass((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-[#6b5e54] hover:text-[#231f1d]"
+                >
+                  {showLoginPass ? "Hide" : "Show"}
+                </button>
+              </div>
             </div>
 
             {loginError && (
@@ -482,202 +508,501 @@ export default function AdminDashboardPage() {
   }
 
   const totalSales = orders.reduce((sum, o) => sum + o.total, 0);
+  const pendingOrdersCount = orders.filter((o) => o.status === "Processing").length;
   const previewSources = splitMediaSources(pImages);
 
+  const filteredProducts = products.filter((p) => {
+    const matchSearch =
+      p.name.toLowerCase().includes(productSearch.trim().toLowerCase()) ||
+      p.material.toLowerCase().includes(productSearch.trim().toLowerCase());
+    const matchCat =
+      productCatFilter === "All" ||
+      p.category.toLowerCase() === productCatFilter.toLowerCase();
+    return matchSearch && matchCat;
+  });
+
+  const filteredOrders = orders.filter((o) => {
+    const q = orderSearch.trim().toLowerCase();
+    const matchSearch =
+      o.orderId.toLowerCase().includes(q) ||
+      o.customerName.toLowerCase().includes(q) ||
+      o.phone.toLowerCase().includes(q);
+    const matchStatus = orderStatusFilter === "All" || o.status === orderStatusFilter;
+    return matchSearch && matchStatus;
+  });
+
   return (
-    <main className="min-h-screen bg-[#f5f0e8] px-4 py-10 text-[#2c2520]">
+    <main className="min-h-screen bg-[#f5f0e8] px-3 py-6 text-[#2c2520] md:px-6 md:py-8">
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 rounded-lg bg-[#231f1d] px-4 py-2.5 text-xs font-medium text-white shadow-lg">
           {toast}
         </div>
       )}
 
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 rounded-2xl border border-[#e2d9cd] bg-[#faf7f2] p-6 shadow-sm md:flex-row">
-        <aside className="w-full shrink-0 border-b border-[#e6ddd1] pb-4 md:w-56 md:border-b-0 md:border-r md:pb-0 md:pr-5">
-          <div className="mb-5">
-            <h2 className="font-serif text-lg font-medium">Cacto Club Admin</h2>
-            <p className="text-xs text-[#7a6d62]">Logged in as: {currentUser}</p>
+      <div className="mx-auto max-w-7xl overflow-hidden rounded-2xl border border-[#e2d9cd] bg-white shadow-sm">
+        {/* Top Admin Header */}
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6ddd1] bg-[#faf7f2] px-5 py-4">
+          <div>
+            <h1 className="font-serif text-xl font-medium">Cacto Club Admin</h1>
+            <p className="text-xs text-[#7a6d62]">Signed in as {currentUser}</p>
           </div>
-
-          <nav className="space-y-1.5 text-sm">
-            <button
-              onClick={() => setActiveTab("dashboard")}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left ${
-                activeTab === "dashboard" ? "bg-[#eae1d3] font-medium" : "hover:bg-[#f1eae0]"
-              }`}
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/"
+              className="rounded-lg border border-[#d6cbc0] bg-white px-3 py-1.5 text-xs font-medium hover:bg-[#f5f0e8]"
             >
-              <span>Dashboard</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("products")}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left ${
-                activeTab === "products" ? "bg-[#eae1d3] font-medium" : "hover:bg-[#f1eae0]"
-              }`}
-            >
-              <span>Products</span>
-              <span className="rounded-full bg-[#231f1d] px-2 py-0.5 text-xs text-white">
-                {products.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab("orders");
-                setNewOrderAlert(false);
-              }}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left ${
-                activeTab === "orders" ? "bg-[#eae1d3] font-medium" : "hover:bg-[#f1eae0]"
-              }`}
-            >
-              <span>Orders</span>
-              <span className="rounded-full bg-[#231f1d] px-2 py-0.5 text-xs text-white">
-                {orders.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("admins")}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left ${
-                activeTab === "admins" ? "bg-[#eae1d3] font-medium" : "hover:bg-[#f1eae0]"
-              }`}
-            >
-              <span>Admins</span>
-              <span className="rounded-full bg-[#231f1d] px-2 py-0.5 text-xs text-white">
-                {admins.length}
-              </span>
-            </button>
-
-            {/* روابط صفحات Phase 6 الجديدة */}
-            <div className="my-3 border-t border-[#e6ddd1] pt-3">
-              <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-[#7a6d62]">
-                Management
-              </p>
-
-              <Link
-                href="/admin/inventory"
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-[#f1eae0]"
-              >
-                <span>Inventory</span>
-              </Link>
-
-              <Link
-                href="/admin/messages"
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-[#f1eae0]"
-              >
-                <span>Messages</span>
-              </Link>
-
-              <Link
-                href="/admin/analytics"
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-[#f1eae0]"
-              >
-                <span>Analytics</span>
-              </Link>
-            </div>
-          </nav>
-
-          <div className="mt-6 space-y-2 border-t border-[#e6ddd1] pt-4">
+              ← View Store
+            </Link>
             <button
               onClick={fetchAllFromSheets}
               disabled={syncing}
-              className="w-full rounded-lg border border-[#d6cbc0] bg-white px-3 py-2 text-xs font-medium hover:bg-[#f5f0e8]"
+              className="rounded-lg border border-[#d6cbc0] bg-white px-3 py-1.5 text-xs font-medium hover:bg-[#f5f0e8]"
             >
-              {syncing ? "Syncing..." : "↻ Sync with Sheets"}
+              {syncing ? "Syncing..." : "↻ Sync Sheets"}
             </button>
             <button
               onClick={handleLogout}
-              className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-100"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
             >
               Logout
             </button>
           </div>
-        </aside>
+        </header>
 
-        <section className="flex-1">
-          {newOrderAlert && (
-            <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
-              <span>
-                <strong>New Order Alert:</strong> A new order arrived in Google Sheets &ldquo;Orders&rdquo;.
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    setActiveTab("orders");
-                    setNewOrderAlert(false);
-                  }}
-                  className="rounded-md bg-emerald-800 px-3 py-1 font-medium text-white"
+        <div className="flex flex-col md:flex-row">
+          {/* Sidebar */}
+          <aside className="w-full shrink-0 border-b border-[#e6ddd1] bg-[#faf7f2] p-4 md:w-56 md:border-b-0 md:border-r">
+            <nav className="space-y-1 text-sm">
+              <button
+                onClick={() => setActiveTab("dashboard")}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                  activeTab === "dashboard" ? "bg-[#231f1d] text-white font-medium" : "hover:bg-[#efe8de]"
+                }`}
+              >
+                <span>Dashboard</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("products")}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                  activeTab === "products" ? "bg-[#231f1d] text-white font-medium" : "hover:bg-[#efe8de]"
+                }`}
+              >
+                <span>Products</span>
+                <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px]">
+                  {products.length}
+                </span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setActiveTab("orders");
+                  setNewOrderAlert(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                  activeTab === "orders" ? "bg-[#231f1d] text-white font-medium" : "hover:bg-[#efe8de]"
+                }`}
+              >
+                <span>Orders</span>
+                <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px]">
+                  {orders.length}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("admins")}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                  activeTab === "admins" ? "bg-[#231f1d] text-white font-medium" : "hover:bg-[#efe8de]"
+                }`}
+              >
+                <span>Admins</span>
+                <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px]">
+                  {admins.length}
+                </span>
+              </button>
+
+              <div className="my-3 border-t border-[#e6ddd1] pt-3">
+                <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-[#7a6d62]">
+                  Management
+                </p>
+                <Link
+                  href="/admin/inventory"
+                  className="block rounded-lg px-3 py-2 text-sm hover:bg-[#efe8de]"
                 >
-                  View Orders
-                </button>
-                <button
-                  onClick={() => setNewOrderAlert(false)}
-                  className="text-emerald-800 hover:underline"
+                  Inventory
+                </Link>
+                <Link
+                  href="/admin/messages"
+                  className="block rounded-lg px-3 py-2 text-sm hover:bg-[#efe8de]"
                 >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "dashboard" && (
-            <div>
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-serif text-2xl">Dashboard Overview</h1>
-                <button
-                  onClick={openAddProduct}
-                  className="rounded-lg bg-[#231f1d] px-4 py-2 text-xs font-medium text-white hover:bg-[#3a3330]"
+                  Messages
+                </Link>
+                <Link
+                  href="/admin/analytics"
+                  className="block rounded-lg px-3 py-2 text-sm hover:bg-[#efe8de]"
                 >
-                  + Add New Product
-                </button>
+                  Analytics
+                </Link>
               </div>
+            </nav>
+          </aside>
 
-              <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="rounded-xl border border-[#e2d9cd] bg-white p-5">
-                  <p className="text-xs text-[#7a6d62]">Total Sales</p>
-                  <p className="mt-1 text-2xl font-semibold">{totalSales.toFixed(2)} EGP</p>
-                </div>
-                <div className="rounded-xl border border-[#e2d9cd] bg-white p-5">
-                  <p className="text-xs text-[#7a6d62]">Total Orders</p>
-                  <p className="mt-1 text-2xl font-semibold">{orders.length}</p>
-                </div>
-                <div className="rounded-xl border border-[#e2d9cd] bg-white p-5">
-                  <p className="text-xs text-[#7a6d62]">Active Products</p>
-                  <p className="mt-1 text-2xl font-semibold">{products.length}</p>
+          {/* Main Content */}
+          <section className="flex-1 p-5 md:p-6">
+            {newOrderAlert && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+                <span>
+                  <strong>New Order Alert:</strong> A new order arrived in Google Sheets.
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setActiveTab("orders");
+                      setNewOrderAlert(false);
+                    }}
+                    className="rounded-md bg-emerald-800 px-3 py-1 font-medium text-white"
+                  >
+                    View Orders
+                  </button>
+                  <button
+                    onClick={() => setNewOrderAlert(false)}
+                    className="text-emerald-800 hover:underline"
+                  >
+                    Dismiss
+                  </button>
                 </div>
               </div>
+            )}
 
-              <div className="rounded-xl border border-[#e2d9cd] bg-white p-5">
-                <h3 className="mb-3 font-serif text-lg">Recent Orders</h3>
-                <div className="overflow-x-auto">
+            {activeTab === "dashboard" && (
+              <div>
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-serif text-2xl">Dashboard Overview</h2>
+                  <button
+                    onClick={openAddProduct}
+                    className="rounded-lg bg-[#231f1d] px-4 py-2 text-xs font-medium text-white hover:bg-[#3a3330]"
+                  >
+                    + Add New Product
+                  </button>
+                </div>
+
+                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-[#e2d9cd] bg-[#faf7f2] p-4">
+                    <p className="text-xs text-[#7a6d62]">Total Revenue</p>
+                    <p className="mt-1 text-xl font-semibold">{totalSales.toFixed(2)} EGP</p>
+                  </div>
+                  <div className="rounded-xl border border-[#e2d9cd] bg-[#faf7f2] p-4">
+                    <p className="text-xs text-[#7a6d62]">Total Orders</p>
+                    <p className="mt-1 text-xl font-semibold">{orders.length}</p>
+                  </div>
+                  <div className="rounded-xl border border-[#e2d9cd] bg-[#faf7f2] p-4">
+                    <p className="text-xs text-[#7a6d62]">Pending Orders</p>
+                    <p className="mt-1 text-xl font-semibold text-amber-700">{pendingOrdersCount}</p>
+                  </div>
+                  <div className="rounded-xl border border-[#e2d9cd] bg-[#faf7f2] p-4">
+                    <p className="text-xs text-[#7a6d62]">Active Products</p>
+                    <p className="mt-1 text-xl font-semibold">{products.length}</p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#e2d9cd] p-4">
+                  <h3 className="mb-3 font-serif text-lg">Recent Orders</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#efe8de] text-[#7a6d62]">
+                          <th className="py-2.5 pr-3">Order ID</th>
+                          <th className="py-2.5 pr-3">Customer</th>
+                          <th className="py-2.5 pr-3">Phone</th>
+                          <th className="py-2.5 pr-3">Total</th>
+                          <th className="py-2.5">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#f3ede4]">
+                        {orders.slice(0, 5).map((o) => (
+                          <tr key={o.orderId}>
+                            <td className="py-3 pr-3 font-medium">{o.orderId}</td>
+                            <td className="py-3 pr-3">{o.customerName}</td>
+                            <td className="py-3 pr-3">{o.phone}</td>
+                            <td className="py-3 pr-3 font-medium">{o.total.toFixed(2)} EGP</td>
+                            <td className="py-3">
+                              <select
+                                value={o.status}
+                                onChange={(e) => handleOrderStatusChange(o.orderId, e.target.value)}
+                                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium outline-none ${getStatusBadgeClass(o.status)}`}
+                              >
+                                <option value="Processing">Processing</option>
+                                <option value="Shipped">Shipped</option>
+                                <option value="Delivered">Delivered</option>
+                                <option value="Cancelled">Cancelled</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "products" && (
+              <div>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-serif text-2xl">Manage Products</h2>
+                  <button
+                    onClick={openAddProduct}
+                    className="rounded-lg bg-[#231f1d] px-4 py-2 text-xs font-medium text-white hover:bg-[#3a3330]"
+                  >
+                    + Add Product
+                  </button>
+                </div>
+
+                {/* Search & Filter */}
+                <div className="mb-4 flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    placeholder="Search by product name or material..."
+                    className="min-w-[200px] flex-1 rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3 py-2 text-xs outline-none focus:border-[#231f1d]"
+                  />
+                  <select
+                    value={productCatFilter}
+                    onChange={(e) => setProductCatFilter(e.target.value)}
+                    className="rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3 py-2 text-xs outline-none"
+                  >
+                    <option value="All">All Categories</option>
+                    <option value="Mugs">Mugs</option>
+                    <option value="Mini Mugs">Mini Mugs</option>
+                    <option value="Hand Chain">Hand Chain</option>
+                    <option value="Bracelets">Bracelets</option>
+                    <option value="Bangles">Bangles</option>
+                    <option value="Earrings">Earrings</option>
+                    <option value="Rings">Rings</option>
+                    <option value="Necklaces">Necklaces</option>
+                  </select>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-[#e2d9cd]">
                   <table className="w-full text-left text-xs">
-                    <thead>
+                    <thead className="bg-[#faf7f2]">
                       <tr className="border-b border-[#efe8de] text-[#7a6d62]">
-                        <th className="py-2.5 pr-3">Order ID</th>
-                        <th className="py-2.5 pr-3">Customer</th>
-                        <th className="py-2.5 pr-3">Phone</th>
-                        <th className="py-2.5 pr-3">Total</th>
-                        <th className="py-2.5">Status</th>
+                        <th className="px-4 py-3">Product</th>
+                        <th className="px-3 py-3">Category</th>
+                        <th className="px-3 py-3">Material</th>
+                        <th className="px-3 py-3">Price</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#f3ede4]">
-                      {orders.slice(0, 5).map((o) => (
-                        <tr key={o.orderId}>
-                          <td className="py-3 pr-3 font-medium">{o.orderId}</td>
-                          <td className="py-3 pr-3">{o.customerName}</td>
-                          <td className="py-3 pr-3">{o.phone}</td>
-                          <td className="py-3 pr-3 font-medium">{o.total.toFixed(2)} EGP</td>
-                          <td className="py-3">
-                            <select
-                              value={o.status}
-                              onChange={(e) => handleOrderStatusChange(o.orderId, e.target.value)}
-                              className="rounded-md border border-[#d6cbc0] bg-[#faf7f2] px-2 py-1 text-xs"
+                      {filteredProducts.map((p) => {
+                        const thumb = splitMediaSources(p.images)[0];
+                        return (
+                          <tr key={p.id} className="hover:bg-[#faf7f2]/60">
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-[#e2d9cd] bg-[#eae5DC]">
+                                  {thumb && (
+                                    <img
+                                      src={thumb}
+                                      alt={p.name}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  )}
+                                </div>
+                                <span className="font-medium">{p.name}</span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-3">
+                              <span className="rounded-full bg-[#efe8de] px-2.5 py-0.5 text-[11px]">
+                                {p.category}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-[#6b5e54]">{p.material || "-"}</td>
+                            <td className="px-3 py-3 font-medium">{p.price.toFixed(2)} EGP</td>
+                            <td className="space-x-2 px-4 py-3 text-right">
+                              <button
+                                onClick={() => openEditProduct(p)}
+                                className="rounded border border-[#d6cbc0] px-2.5 py-1 hover:bg-[#f5f0e8]"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => handleDeleteProduct(p.id)}
+                                className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-red-700 hover:bg-red-100"
+                              >
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "orders" && (
+              <div>
+                <h2 className="mb-4 font-serif text-2xl">All Orders</h2>
+
+                {/* Search & Filter */}
+                <div className="mb-4 flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(e.target.value)}
+                    placeholder="Search by Order ID, customer name, or phone..."
+                    className="min-w-[200px] flex-1 rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3 py-2 text-xs outline-none focus:border-[#231f1d]"
+                  />
+                  <select
+                    value={orderStatusFilter}
+                    onChange={(e) => setOrderStatusFilter(e.target.value)}
+                    className="rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3 py-2 text-xs outline-none"
+                  >
+                    <option value="All">All Statuses</option>
+                    <option value="Processing">Processing</option>
+                    <option value="Shipped">Shipped</option>
+                    <option value="Delivered">Delivered</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-[#e2d9cd]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#faf7f2]">
+                      <tr className="border-b border-[#efe8de] text-[#7a6d62]">
+                        <th className="px-4 py-3">Order ID</th>
+                        <th className="px-3 py-3">Customer</th>
+                        <th className="px-3 py-3">Phone</th>
+                        <th className="px-3 py-3">Date</th>
+                        <th className="px-3 py-3">Items</th>
+                        <th className="px-3 py-3">Total</th>
+                        <th className="px-4 py-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#f3ede4]">
+                      {filteredOrders.map((o) => {
+                        const cleanPhone = o.phone.replace(/[^0-9]/g, "");
+                        const waPhone = cleanPhone.startsWith("0")
+                          ? `2${cleanPhone}`
+                          : cleanPhone;
+                        return (
+                          <tr key={o.orderId} className="hover:bg-[#faf7f2]/60">
+                            <td className="px-4 py-3 font-medium">{o.orderId}</td>
+                            <td className="px-3 py-3">{o.customerName}</td>
+                            <td className="px-3 py-3">
+                              <div className="flex items-center gap-1.5">
+                                <span>{o.phone}</span>
+                                {waPhone.length >= 10 && (
+                                  <a
+                                    href={`https://wa.me/${waPhone}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-100"
+                                  >
+                                    WA
+                                  </a>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-[#6b5e54]">{formatDate(o.date)}</td>
+                            <td className="max-w-[200px] truncate px-3 py-3" title={o.items}>
+                              {o.items}
+                            </td>
+                            <td className="px-3 py-3 font-medium">{o.total.toFixed(2)} EGP</td>
+                            <td className="px-4 py-3">
+                              <select
+                                value={o.status}
+                                onChange={(e) => handleOrderStatusChange(o.orderId, e.target.value)}
+                                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium outline-none ${getStatusBadgeClass(o.status)}`}
+                              >
+                                <option value="Processing">Processing</option>
+                                <option value="Shipped">Shipped</option>
+                                <option value="Delivered">Delivered</option>
+                                <option value="Cancelled">Cancelled</option>
+                              </select>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "admins" && (
+              <div>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-2xl">Admin Accounts</h2>
+                    <p className="text-xs text-[#6b5e54]">
+                      Synced directly with the &ldquo;Admins&rdquo; tab in Google Sheets.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswords((v) => !v)}
+                    className="rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3 py-1.5 text-xs font-medium hover:bg-[#efe8de]"
+                  >
+                    {showPasswords ? "Hide Passwords" : "Show Passwords"}
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={handleAddAdmin}
+                  className="mb-5 flex flex-col gap-3 rounded-xl border border-[#e2d9cd] bg-[#faf7f2] p-4 sm:flex-row"
+                >
+                  <input
+                    type="text"
+                    value={newAdminUser}
+                    onChange={(e) => setNewAdminUser(e.target.value)}
+                    placeholder="New Username"
+                    className="flex-1 rounded-lg border border-[#d6cbc0] bg-white px-3 py-2 text-xs outline-none"
+                    required
+                  />
+                  <input
+                    type="text"
+                    value={newAdminPass}
+                    onChange={(e) => setNewAdminPass(e.target.value)}
+                    placeholder="New Password"
+                    className="flex-1 rounded-lg border border-[#d6cbc0] bg-white px-3 py-2 text-xs outline-none"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#231f1d] px-4 py-2 text-xs font-medium text-white"
+                  >
+                    + Add Admin
+                  </button>
+                </form>
+
+                <div className="overflow-x-auto rounded-xl border border-[#e2d9cd]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#faf7f2]">
+                      <tr className="border-b border-[#efe8de] text-[#7a6d62]">
+                        <th className="px-4 py-3">Username</th>
+                        <th className="px-3 py-3">Password</th>
+                        <th className="px-4 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#f3ede4]">
+                      {admins.map((a) => (
+                        <tr key={a.username}>
+                          <td className="px-4 py-3 font-medium">{a.username}</td>
+                          <td className="px-3 py-3 font-mono text-[#6b5e54]">
+                            {showPasswords ? a.password : "••••••••"}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              onClick={() => handleDeleteAdmin(a.username)}
+                              className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-red-700 hover:bg-red-100"
                             >
-                              <option value="Processing">Processing</option>
-                              <option value="Shipped">Shipped</option>
-                              <option value="Delivered">Delivered</option>
-                              <option value="Cancelled">Cancelled</option>
-                            </select>
+                              Remove
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -685,173 +1010,12 @@ export default function AdminDashboardPage() {
                   </table>
                 </div>
               </div>
-            </div>
-          )}
-
-          {activeTab === "products" && (
-            <div>
-              <div className="mb-5 flex items-center justify-between">
-                <h1 className="font-serif text-2xl">Manage Products</h1>
-                <button
-                  onClick={openAddProduct}
-                  className="rounded-lg bg-[#231f1d] px-4 py-2 text-xs font-medium text-white"
-                >
-                  + Add Product
-                </button>
-              </div>
-
-              <div className="overflow-x-auto rounded-xl border border-[#e2d9cd] bg-white p-4">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#efe8de] text-[#7a6d62]">
-                      <th className="py-2.5 pr-3">Name</th>
-                      <th className="py-2.5 pr-3">Category</th>
-                      <th className="py-2.5 pr-3">Material</th>
-                      <th className="py-2.5 pr-3">Price</th>
-                      <th className="py-2.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#f3ede4]">
-                    {products.map((p) => (
-                      <tr key={p.id}>
-                        <td className="py-3 pr-3 font-medium">{p.name}</td>
-                        <td className="py-3 pr-3">{p.category}</td>
-                        <td className="py-3 pr-3">{p.material || "-"}</td>
-                        <td className="py-3 pr-3 font-medium">{p.price.toFixed(2)} EGP</td>
-                        <td className="space-x-2 py-3 text-right">
-                          <button
-                            onClick={() => openEditProduct(p)}
-                            className="rounded border border-[#d6cbc0] px-2.5 py-1 hover:bg-[#f5f0e8]"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => handleDeleteProduct(p.id)}
-                            className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-red-700 hover:bg-red-100"
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "orders" && (
-            <div>
-              <h1 className="mb-5 font-serif text-2xl">All Orders</h1>
-              <div className="overflow-x-auto rounded-xl border border-[#e2d9cd] bg-white p-4">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#efe8de] text-[#7a6d62]">
-                      <th className="py-2.5 pr-3">Order ID</th>
-                      <th className="py-2.5 pr-3">Customer</th>
-                      <th className="py-2.5 pr-3">Phone</th>
-                      <th className="py-2.5 pr-3">Date</th>
-                      <th className="py-2.5 pr-3">Items</th>
-                      <th className="py-2.5 pr-3">Total</th>
-                      <th className="py-2.5">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#f3ede4]">
-                    {orders.map((o) => (
-                      <tr key={o.orderId}>
-                        <td className="py-3 pr-3 font-medium">{o.orderId}</td>
-                        <td className="py-3 pr-3">{o.customerName}</td>
-                        <td className="py-3 pr-3">{o.phone}</td>
-                        <td className="py-3 pr-3">{formatDate(o.date)}</td>
-                        <td className="py-3 pr-3">{o.items}</td>
-                        <td className="py-3 pr-3 font-medium">{o.total.toFixed(2)} EGP</td>
-                        <td className="py-3">
-                          <select
-                            value={o.status}
-                            onChange={(e) => handleOrderStatusChange(o.orderId, e.target.value)}
-                            className="rounded-md border border-[#d6cbc0] bg-[#faf7f2] px-2 py-1 text-xs"
-                          >
-                            <option value="Processing">Processing</option>
-                            <option value="Shipped">Shipped</option>
-                            <option value="Delivered">Delivered</option>
-                            <option value="Cancelled">Cancelled</option>
-                          </select>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "admins" && (
-            <div>
-              <h1 className="mb-2 font-serif text-2xl">Admin Accounts</h1>
-              <p className="mb-5 text-xs text-[#6b5e54]">
-                Add or remove admin users synced directly with the &ldquo;Admins&rdquo; tab in Google Sheets.
-              </p>
-
-              <form
-                onSubmit={handleAddAdmin}
-                className="mb-6 flex flex-col gap-3 rounded-xl border border-[#e2d9cd] bg-white p-4 sm:flex-row"
-              >
-                <input
-                  type="text"
-                  value={newAdminUser}
-                  onChange={(e) => setNewAdminUser(e.target.value)}
-                  placeholder="New Username"
-                  className="flex-1 rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3 py-2 text-xs outline-none"
-                  required
-                />
-                <input
-                  type="text"
-                  value={newAdminPass}
-                  onChange={(e) => setNewAdminPass(e.target.value)}
-                  placeholder="New Password"
-                  className="flex-1 rounded-lg border border-[#d6cbc0] bg-[#faf7f2] px-3 py-2 text-xs outline-none"
-                  required
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#231f1d] px-4 py-2 text-xs font-medium text-white"
-                >
-                  + Add Admin
-                </button>
-              </form>
-
-              <div className="overflow-x-auto rounded-xl border border-[#e2d9cd] bg-white p-4">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#efe8de] text-[#7a6d62]">
-                      <th className="py-2.5 pr-3">Username</th>
-                      <th className="py-2.5 pr-3">Password</th>
-                      <th className="py-2.5 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#f3ede4]">
-                    {admins.map((a) => (
-                      <tr key={a.username}>
-                        <td className="py-3 pr-3 font-medium">{a.username}</td>
-                        <td className="py-3 pr-3 font-mono text-[#6b5e54]">{a.password}</td>
-                        <td className="py-3 text-right">
-                          <button
-                            onClick={() => handleDeleteAdmin(a.username)}
-                            className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-red-700 hover:bg-red-100"
-                          >
-                            Remove
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        </div>
       </div>
 
+      {/* Product Modal */}
       {showProductForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
@@ -923,7 +1087,7 @@ export default function AdminDashboardPage() {
 
                 <label className="mb-2 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#b8aa9c] bg-[#faf7f2] px-3 py-2.5 text-xs font-medium text-[#2c2520] transition hover:bg-[#f1eae0]">
                   <span>
-                    {uploadingImages ? "Processing images..." : "📁 Choose Images from Computer"}
+                    {uploadingImages ? "Processing images..." : "Choose Images from Computer"}
                   </span>
                   <input
                     type="file"
