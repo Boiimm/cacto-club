@@ -70,17 +70,13 @@ function formatSingleDriveUrl(rawUrl: string): string {
   return trimmed;
 }
 
-export function parseProductImages(raw: string | string[]): string[] {
-  if (Array.isArray(raw)) {
-    return raw.map(formatSingleDriveUrl).filter(Boolean);
-  }
+const parseProductImages = (raw: string): string[] => {
   if (!raw) return [];
-  if (raw.startsWith("data:image")) return [raw];
-  return raw
-    .split(/[\n,]+/)
-    .map(formatSingleDriveUrl)
+  return String(raw)
+    .split(/,(?=\s*(?:https?:|data:image\/))/)
+    .map((item) => item.trim())
     .filter(Boolean);
-}
+};
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
