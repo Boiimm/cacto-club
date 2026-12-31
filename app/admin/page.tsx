@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
+import Link from "next/link";
 
 interface Product {
   id: string;
@@ -132,14 +133,16 @@ export default function AdminDashboardPage() {
 
       const rawOrders = Array.isArray(data.orders) ? data.orders : [];
       const mappedOrders: Order[] = rawOrders.map((o: Record<string, unknown>, i: number) => ({
-        orderId: String(o.orderId || o["Order ID"] || o.id || `ORD-${i + 1}`),
-        date: String(o.date || o.Date || ""),
-        customerName: String(o.customerName || o["Customer Name"] || o.name || "-"),
-        phone: String(o.phone || o.Phone || "-"),
-        address: String(o.address || o.Address || "-"),
-        items: String(o.items || o.Items || "-"),
-        total: parseNum(o.total ?? o.Total),
-        status: String(o.status || o.Status || "Processing"),
+        orderId: String(o.orderID || o.orderId || o["Order ID"] || o.id || `ORD-${i + 1}`),
+        date: String(o.Date || o.date || ""),
+        customerName: String(
+          o.CustomerName || o.customerName || o["Customer Name"] || o.name || "-"
+        ),
+        phone: String(o.Phone || o.phone || "-"),
+        address: String(o.Address || o.address || "-"),
+        items: String(o.Item || o.items || o.Items || "-"),
+        total: parseNum(o.Total ?? o.total),
+        status: String(o.Status || o.status || "Processing"),
       }));
 
       if (
@@ -371,7 +374,13 @@ export default function AdminDashboardPage() {
     setOrders((prev) =>
       prev.map((o) => (o.orderId === orderId ? { ...o, status: newStatus } : o))
     );
-    await postToSheet({ action: "updateOrderStatus", orderId, status: newStatus });
+    await postToSheet({
+      action: "updateOrderStatus",
+      orderID: orderId,
+      Status: newStatus,
+      orderId,
+      status: newStatus,
+    });
     notify(`Order ${orderId} updated to ${newStatus}`);
   };
 
@@ -538,6 +547,34 @@ export default function AdminDashboardPage() {
                 {admins.length}
               </span>
             </button>
+
+            {/* روابط صفحات Phase 6 الجديدة */}
+            <div className="my-3 border-t border-[#e6ddd1] pt-3">
+              <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-[#7a6d62]">
+                Management
+              </p>
+
+              <Link
+                href="/admin/inventory"
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-[#f1eae0]"
+              >
+                <span>Inventory</span>
+              </Link>
+
+              <Link
+                href="/admin/messages"
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-[#f1eae0]"
+              >
+                <span>Messages</span>
+              </Link>
+
+              <Link
+                href="/admin/analytics"
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-[#f1eae0]"
+              >
+                <span>Analytics</span>
+              </Link>
+            </div>
           </nav>
 
           <div className="mt-6 space-y-2 border-t border-[#e6ddd1] pt-4">
