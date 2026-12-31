@@ -3,6 +3,18 @@ import Link from "next/link";
 import { useStore, formatEGP } from "@/lib/store";
 import { useState } from "react";
 
+const COLLECTION_TYPES = [
+  "All",
+  "Mugs",
+  "Mini Mugs",
+  "Hand Chain",
+  "Bracelets",
+  "Bangles",
+  "Earrings",
+  "Rings",
+  "Necklaces",
+];
+
 export default function HomePage() {
   const { products, loadingProducts, addToCart } = useStore();
   const [subTypeFilter, setSubTypeFilter] = useState<string>("All");
@@ -12,8 +24,13 @@ export default function HomePage() {
   const heroProduct = products[0];
 
   const jewelleryList = products.filter((p) => {
-    const matchType = subTypeFilter === "All" || p.subType === subTypeFilter;
-    const matchMat = materialFilter === "All" || p.material === materialFilter;
+    const matchType =
+      subTypeFilter === "All" ||
+      p.subType?.toLowerCase() === subTypeFilter.toLowerCase() ||
+      p.category?.toLowerCase() === subTypeFilter.toLowerCase();
+    const matchMat =
+      materialFilter === "All" ||
+      p.material?.toLowerCase() === materialFilter.toLowerCase();
     return matchType && matchMat;
   });
 
@@ -49,7 +66,7 @@ export default function HomePage() {
             لا توجد منتجات في Google Sheets حالياً. أضف منتجاتك في ورقة <strong>Products</strong> أو من صفحة <strong>Admin</strong>.
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {featuredProducts.map((item) => (
               <div
                 key={item.id}
@@ -92,7 +109,7 @@ export default function HomePage() {
             <div>
               <h4 className="font-semibold mb-2.5 text-sm">Type</h4>
               <div className="space-y-2 text-[#6E6A63]">
-                {["All", "Rings", "Necklaces", "Earrings"].map((t) => (
+                {COLLECTION_TYPES.map((t) => (
                   <label key={t} className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="radio"

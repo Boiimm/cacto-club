@@ -878,8 +878,18 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setPCategory(e.target.value)}
                     className="w-full rounded-lg border border-[#d6cbc0] px-3 py-2"
                   >
-                    <option value="Mugs">Mugs</option>
-                    <option value="Jewellery">Jewellery</option>
+                    <optgroup label="Pottery & Mugs">
+                      <option value="Mugs">Mugs</option>
+                      <option value="Mini Mugs">Mini Mugs</option>
+                    </optgroup>
+                    <optgroup label="Jewellery">
+                      <option value="Hand Chain">Hand Chain</option>
+                      <option value="Bracelets">Bracelets</option>
+                      <option value="Bangles">Bangles</option>
+                      <option value="Earrings">Earrings</option>
+                      <option value="Rings">Rings</option>
+                      <option value="Necklaces">Necklaces</option>
+                    </optgroup>
                   </select>
                 </div>
                 <div>

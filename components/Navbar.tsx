@@ -52,10 +52,16 @@ export default function Navbar() {
           </div>
         </div>
 
-        <nav className="max-w-7xl mx-auto mt-3 flex flex-wrap justify-center gap-5 md:gap-8 text-xs md:text-sm text-[#3A3834]">
+        <nav className="max-w-7xl mx-auto mt-3 flex flex-wrap justify-center gap-4 md:gap-6 text-xs md:text-sm text-[#3A3834]">
           <Link href="/shop" className="hover:text-black transition">Shop All</Link>
           <Link href="/shop?cat=Mugs" className="hover:text-black transition">Mugs</Link>
-          <Link href="/shop?cat=Jewellery" className="hover:text-black transition">Jewellery</Link>
+          <Link href="/shop?cat=Mini+Mugs" className="hover:text-black transition">Mini Mugs</Link>
+          <Link href="/shop?cat=Hand+Chain" className="hover:text-black transition">Hand Chain</Link>
+          <Link href="/shop?cat=Bracelets" className="hover:text-black transition">Bracelets</Link>
+          <Link href="/shop?cat=Bangles" className="hover:text-black transition">Bangles</Link>
+          <Link href="/shop?cat=Earrings" className="hover:text-black transition">Earrings</Link>
+          <Link href="/shop?cat=Rings" className="hover:text-black transition">Rings</Link>
+          <Link href="/shop?cat=Necklaces" className="hover:text-black transition">Necklaces</Link>
           <Link href="/our-story" className="hover:text-black transition">Our Story</Link>
           <Link href="/contact" className="hover:text-black transition">Contact Us</Link>
         </nav>

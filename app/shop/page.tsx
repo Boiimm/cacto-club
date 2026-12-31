@@ -4,8 +4,20 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useStore, formatEGP } from "@/lib/store";
 
+const SHOP_CATEGORIES = [
+  "All",
+  "Mugs",
+  "Mini Mugs",
+  "Hand Chain",
+  "Bracelets",
+  "Bangles",
+  "Earrings",
+  "Rings",
+  "Necklaces",
+];
+
 function ShopContent() {
-  const { products, loadingProducts, refreshStoreData, addToCart } = useStore();
+  const { products, loadingProducts, addToCart } = useStore();
   const searchParams = useSearchParams();
   const initialCat = searchParams.get("cat") || "All";
 
@@ -27,8 +39,12 @@ function ShopContent() {
   }, [products]);
 
   const filtered = products.filter((p) => {
-    const matchCat = category === "All" || p.category === category;
-    const matchMat = material === "All" || p.material === material;
+    const matchCat =
+      category === "All" ||
+      p.category?.toLowerCase() === category.toLowerCase() ||
+      p.subType?.toLowerCase() === category.toLowerCase();
+    const matchMat =
+      material === "All" || p.material?.toLowerCase() === material.toLowerCase();
     const matchPrice = p.price <= maxPrice;
     return matchCat && matchMat && matchPrice;
   });
@@ -37,7 +53,6 @@ function ShopContent() {
     <main className="max-w-6xl mx-auto px-4 md:px-8 py-8">
       <div className="flex items-center justify-between gap-4 mb-6">
         <h1 className="text-3xl font-serif-title">Shop Cacto Club</h1>
-        
       </div>
 
       <div className="bg-[#FAF8F5] rounded-xl p-6 border border-[#E2DDD5] grid grid-cols-1 md:grid-cols-5 gap-8">
@@ -45,12 +60,12 @@ function ShopContent() {
           <div>
             <h3 className="font-semibold text-sm mb-2.5">Category</h3>
             <div className="space-y-2 text-[#6E6A63]">
-              {["All", "Mugs", "Jewellery"].map((cat) => (
+              {SHOP_CATEGORIES.map((cat) => (
                 <label key={cat} className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
                     name="cat"
-                    checked={category === cat}
+                    checked={category.toLowerCase() === cat.toLowerCase()}
                     onChange={() => setCategory(cat)}
                     className="accent-[#1E2522]"
                   />
@@ -115,7 +130,7 @@ function ShopContent() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {filtered.map((item) => (
                 <div
                   key={item.id}
