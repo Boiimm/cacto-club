@@ -44,7 +44,7 @@ export default function HomePage() {
     <main className="max-w-6xl mx-auto px-4 md:px-8 py-6 space-y-10">
       <section className="relative rounded-xl overflow-hidden bg-[#D9CFC3] min-h-[340px] md:min-h-[410px] flex items-center px-7 md:px-14 py-10 shadow-sm">
         <img
-          src="/public/Hero.jpg"
+          src="/Hero.jpg"
           alt="Cacto Club Handmade Pottery and Jewellery"
           fetchPriority="high"
           className="absolute inset-0 w-full h-full object-cover object-center"
