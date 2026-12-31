@@ -43,13 +43,12 @@ export default function HomePage() {
   return (
     <main className="max-w-6xl mx-auto px-4 md:px-8 py-6 space-y-10">
       <section className="relative rounded-xl overflow-hidden bg-[#D9CFC3] min-h-[340px] md:min-h-[410px] flex items-center px-7 md:px-14 py-10 shadow-sm">
-        {heroProduct?.image && (
-          <img
-            src={heroProduct.image}
-            alt={heroProduct.name}
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-        )}
+        <img
+          src="/hero.jpg"
+          alt="Cacto Club Handmade Pottery and Jewellery"
+          fetchPriority="high"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
         <div className="absolute inset-0 bg-gradient-to-r from-[#EFECE6]/95 via-[#EFECE6]/75 to-transparent" />
         <div className="relative z-10 max-w-md space-y-5">
           <h1 className="text-3xl md:text-4xl font-serif-title leading-tight text-[#1E2522]">
