@@ -65,11 +65,9 @@ export default function HomePage() {
       </section>
 
       <section>
-        {loadingProducts ? (
-          <div className="text-center py-8 text-xs text-[#6E6A63]">Loading products from Google Sheets...</div>
-        ) : featuredProducts.length === 0 ? (
+       {loadingProducts || featuredProducts.length === 0 ? (
           <div className="bg-[#FAF8F5] rounded-xl p-8 border border-[#E2DDD5] text-center text-xs text-[#6E6A63]">
-            لا توجد منتجات في Google Sheets حالياً. أضف منتجاتك في ورقة <strong>Products</strong> أو من صفحة <strong>Admin</strong>.
+            Loading...
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
