@@ -30,8 +30,8 @@ const jewelleryList = products.filter((p) => {
 
   const matchType =
     filterType === "all" ||
-    productSubType === filterType ||
-    productCategory === filterType;
+    productCategory === filterType ||
+    (!productCategory && productSubType === filterType);
 
   const filterMat = materialFilter.trim().toLowerCase();
   const productMat = (p.material || "").trim().toLowerCase();
