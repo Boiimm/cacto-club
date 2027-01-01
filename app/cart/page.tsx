@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { orderSchema } from "@/lib/validation";
@@ -9,45 +9,118 @@ import { useStore, CartItem } from "@/lib/store";
 const API_URL = process.env.NEXT_PUBLIC_GOOGLE_SHEETS_URL || "";
 const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
 
+const DELIVERY_FEE = 60;
+
+const CITIES_BY_GOVERNORATE: Record<"Cairo" | "Giza", string[]> = {
+  Cairo: [
+    "Nasr City",
+    "Heliopolis",
+    "New Cairo / 5th Settlement",
+    "Maadi",
+    "Zamalek",
+    "Downtown",
+    "Mokattam",
+    "Shubra",
+    "Rehab City",
+    "Madinaty",
+    "El Shorouk",
+    "Badr City",
+    "Helwan",
+    "Ain Shams",
+    "Hadayek El Kobba",
+  ],
+  Giza: [
+    "6th of October",
+    "Sheikh Zayed",
+    "Dokki",
+    "Mohandessin",
+    "Agouza",
+    "Haram",
+    "Faisal",
+    "Hadayek Al Ahram",
+    "Hadayek October",
+    "Imbaba",
+    "Omrania",
+    "Moneeb",
+    "Warraq",
+  ],
+};
+
 export default function CartPage() {
   const router = useRouter();
   const { cart, updateQty, clearCart } = useStore();
 
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [governorate, setGovernorate] = useState<"" | "Cairo" | "Giza">("");
+  const [city, setCity] = useState("");
+  const [streetAddress, setStreetAddress] = useState("");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const totalPrice = cart.reduce(
-    (sum: number, item: CartItem) => sum + Number(item.price) * Number(item.quantity),
-    0
+  const subtotal = useMemo(
+    () =>
+      cart.reduce(
+        (sum: number, item: CartItem) => sum + Number(item.price) * Number(item.quantity),
+        0
+      ),
+    [cart]
   );
+
+  const deliveryFee = cart.length > 0 ? DELIVERY_FEE : 0;
+  const totalPrice = subtotal + deliveryFee;
+
+  const availableCities = governorate ? CITIES_BY_GOVERNORATE[governorate] : [];
+
+  const fullAddress = [governorate, city, streetAddress.trim()]
+    .filter(Boolean)
+    .join(" - ");
 
   const itemsSummary = cart
     .map((item: CartItem) => `${item.name} (x${item.quantity})`)
     .join(", ");
+
+  const handleGovernorateChange = (value: string) => {
+    const nextGov = value === "Cairo" || value === "Giza" ? value : "";
+    setGovernorate(nextGov);
+    setCity("");
+    setFormErrors((prev) => {
+      const next = { ...prev };
+      delete next.governorate;
+      delete next.city;
+      return next;
+    });
+  };
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErrors({});
     setErrorMsg("");
 
+    const locationErrors: Record<string, string> = {};
+    if (!governorate) locationErrors.governorate = "Please select Cairo or Giza.";
+    if (!city) locationErrors.city = "Please select your city/area.";
+    if (!streetAddress.trim()) {
+      locationErrors.address = "Please enter street, building, and apartment details.";
+    }
+
     const parsed = orderSchema.safeParse({
       customerName,
       phone,
-      address,
+      address: fullAddress,
       items: itemsSummary,
       total: Number(totalPrice),
     });
 
-    if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {};
-      parsed.error.issues.forEach((issue) => {
-        const field = String(issue.path[0] || "form");
-        if (!fieldErrors[field]) fieldErrors[field] = issue.message;
-      });
+    if (!parsed.success || Object.keys(locationErrors).length > 0) {
+      const fieldErrors: Record<string, string> = { ...locationErrors };
+      if (!parsed.success) {
+        parsed.error.issues.forEach((issue) => {
+          const field = String(issue.path[0] || "form");
+          if (!fieldErrors[field]) fieldErrors[field] = issue.message;
+        });
+      }
       setFormErrors(fieldErrors);
       return;
     }
@@ -69,6 +142,9 @@ export default function CartPage() {
             CustomerName: parsed.data.customerName,
             Phone: parsed.data.phone,
             Address: parsed.data.address,
+            Governorate: governorate,
+            City: city,
+            DeliveryFee: `${deliveryFee.toFixed(2)} EGP`,
             Item: parsed.data.items,
             Total: formattedTotal,
             Status: "Processing",
@@ -82,7 +158,21 @@ export default function CartPage() {
 
       if (WHATSAPP_NUMBER) {
         const waText = encodeURIComponent(
-          `New Order - Cacto Club\nOrder ID: ${orderID}\nName: ${parsed.data.customerName}\nPhone: ${parsed.data.phone}\nAddress: ${parsed.data.address}\nItems: ${parsed.data.items}\nTotal: ${formattedTotal}`
+          [
+            "New Order - Cacto Club",
+            `Order ID: ${orderID}`,
+            `Name: ${parsed.data.customerName}`,
+            `Phone: ${parsed.data.phone}`,
+            `Governorate: ${governorate}`,
+            `City: ${city}`,
+            `Address: ${parsed.data.address}`,
+            `Items: ${parsed.data.items}`,
+            `Subtotal: ${subtotal.toFixed(2)} EGP`,
+            `Delivery Fee: ${deliveryFee.toFixed(2)} EGP`,
+            `Total: ${formattedTotal}`,
+            "",
+            "Please share your WhatsApp Location Pin here to confirm delivery.",
+          ].join("\n")
         );
         window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${waText}`, "_blank");
       }
@@ -213,15 +303,59 @@ export default function CartPage() {
               </div>
 
               <div>
+                <label htmlFor="order-governorate" className="mb-1 block text-xs font-medium">
+                  Governorate
+                </label>
+                <select
+                  id="order-governorate"
+                  value={governorate}
+                  onChange={(e) => handleGovernorateChange(e.target.value)}
+                  className="w-full rounded-lg border border-[#d6cbc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#231f1d]"
+                >
+                  <option value="">Select Governorate</option>
+                  <option value="Cairo">Cairo</option>
+                  <option value="Giza">Giza</option>
+                </select>
+                {formErrors.governorate && (
+                  <p className="mt-1 text-xs text-red-600">{formErrors.governorate}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="order-city" className="mb-1 block text-xs font-medium">
+                  City / Area
+                </label>
+                <select
+                  id="order-city"
+                  value={city}
+                  disabled={!governorate}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full rounded-lg border border-[#d6cbc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#231f1d] disabled:bg-[#efeae2] disabled:text-[#8c8177]"
+                >
+                  <option value="">
+                    {governorate ? "Select City / Area" : "Select Governorate first"}
+                  </option>
+                  {availableCities.map((area) => (
+                    <option key={area} value={area}>
+                      {area}
+                    </option>
+                  ))}
+                </select>
+                {formErrors.city && (
+                  <p className="mt-1 text-xs text-red-600">{formErrors.city}</p>
+                )}
+              </div>
+
+              <div>
                 <label htmlFor="order-address" className="mb-1 block text-xs font-medium">
-                  Delivery Address
+                  Street, Building &amp; Apartment
                 </label>
                 <textarea
                   id="order-address"
                   rows={2}
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="City, area, street, building..."
+                  value={streetAddress}
+                  onChange={(e) => setStreetAddress(e.target.value)}
+                  placeholder="Street name, building no., floor, apartment..."
                   className="w-full rounded-lg border border-[#d6cbc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#231f1d]"
                 />
                 {formErrors.address && (
@@ -229,8 +363,21 @@ export default function CartPage() {
                 )}
               </div>
 
-              <div className="border-t border-[#e2d9cd] pt-3">
-                <div className="flex items-center justify-between text-sm font-semibold">
+              <div className="rounded-lg border border-[#e7d6a8] bg-[#fff9ea] px-3 py-2.5 text-xs leading-relaxed text-[#6b5319]">
+                After clicking <strong>Confirm Order</strong>, WhatsApp will open — please send
+                your <strong>Location Pin</strong> there to speed up delivery.
+              </div>
+
+              <div className="space-y-1.5 border-t border-[#e2d9cd] pt-3 text-xs">
+                <div className="flex items-center justify-between text-[#6b5e54]">
+                  <span>Subtotal</span>
+                  <span>{subtotal.toFixed(2)} EGP</span>
+                </div>
+                <div className="flex items-center justify-between text-[#6b5e54]">
+                  <span>Delivery (Cairo / Giza)</span>
+                  <span>{deliveryFee.toFixed(2)} EGP</span>
+                </div>
+                <div className="flex items-center justify-between border-t border-[#efe8de] pt-2 text-sm font-semibold text-[#2c2520]">
                   <span>Total</span>
                   <span>{totalPrice.toFixed(2)} EGP</span>
                 </div>
