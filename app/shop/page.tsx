@@ -1,171 +1,148 @@
 "use client";
-import { useState, useEffect, Suspense } from "react";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useStore, formatEGP } from "@/lib/store";
+import { useStore } from "@/lib/store";
+import { matchesMaterialFilter, matchesTypeFilter } from "@/lib/categoryFilter";
 
-const SHOP_CATEGORIES = [
-  "All",
-  "Mugs",
-  "Mini Mugs",
-  "Hand Chain",
-  "Bracelets",
-  "Bangles",
-  "Earrings",
-  "Rings",
-  "Necklaces",
+const TYPE_FILTERS = [
+  { label: "All", value: "all" },
+  { label: "Mugs", value: "mugs" },
+  { label: "Mini Mugs", value: "mini mugs" },
+  { label: "Hand Chain", value: "hand chain" },
+  { label: "Bracelets", value: "bracelets" },
+  { label: "Bangles", value: "bangles" },
+  { label: "Earrings", value: "earrings" },
+  { label: "Rings", value: "rings" },
+  { label: "Necklaces", value: "necklaces" },
+];
+
+const MATERIAL_FILTERS = [
+  { label: "All", value: "all" },
+  { label: "Ceramic", value: "ceramic" },
+  { label: "Gold-plated", value: "gold-plated" },
 ];
 
 function ShopContent() {
-  const { products, loadingProducts, addToCart } = useStore();
   const searchParams = useSearchParams();
-  const initialCat = searchParams.get("cat") || "All";
+  const { products, loadingProducts, addToCart } = useStore();
 
-  const [category, setCategory] = useState<string>(initialCat);
-  const [material, setMaterial] = useState<string>("All");
-  const [maxPrice, setMaxPrice] = useState<number>(1000);
+  const initialCategory =
+    searchParams.get("category") || searchParams.get("type") || "all";
+
+  const [selectedType, setSelectedType] = useState(initialCategory.toLowerCase());
+  const [selectedMaterial, setSelectedMaterial] = useState("all");
 
   useEffect(() => {
-    const catParam = searchParams.get("cat");
-    if (catParam) setCategory(catParam);
-    else setCategory("All");
+    const param = searchParams.get("category") || searchParams.get("type");
+    if (param) {
+      setSelectedType(param.trim().toLowerCase());
+    }
   }, [searchParams]);
 
-  useEffect(() => {
-    if (products.length > 0) {
-      const highestPrice = Math.max(...products.map((p) => p.price), 1000);
-      setMaxPrice(highestPrice);
-    }
-  }, [products]);
-
-  const filtered = products.filter((p) => {
-    const filterCat = category.trim().toLowerCase();
-    const productCat = (p.category || "").trim().toLowerCase();
-    const productSub = (p.subType || "").trim().toLowerCase();
-
-    const matchCat =
-      filterCat === "all" ||
-      productCat === filterCat ||
-      (!productCat && productSub === filterCat);
-
-    const filterMat = material.trim().toLowerCase();
-    const productMat = (p.material || "").trim().toLowerCase();
-    const matchMat = filterMat === "all" || productMat === filterMat;
-    const matchPrice = p.price <= maxPrice;
-    return matchCat && matchMat && matchPrice;
-  });
+  const filteredProducts = useMemo(() => {
+    return products.filter(
+      (p) =>
+        matchesTypeFilter(p, selectedType) &&
+        matchesMaterialFilter(p, selectedMaterial)
+    );
+  }, [products, selectedType, selectedMaterial]);
 
   return (
-    <main className="max-w-6xl mx-auto px-4 md:px-8 py-8">
-      <div className="flex items-center justify-between gap-4 mb-6">
-        <h1 className="text-3xl font-serif-title">Shop Cacto Club</h1>
+    <main className="max-w-6xl mx-auto px-4 md:px-8 py-8 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl md:text-3xl font-serif-title text-[#1E2522]">Shop</h1>
+        <span className="text-xs text-[#6E6A63]">{filteredProducts.length} products</span>
       </div>
 
-      <div className="bg-[#FAF8F5] rounded-xl p-6 border border-[#E2DDD5] grid grid-cols-1 md:grid-cols-5 gap-8">
-        <aside className="space-y-6 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-6 items-start">
+        <aside className="bg-[#FAF8F5] rounded-xl border border-[#E2DDD5] p-4 space-y-5">
           <div>
-            <h3 className="font-semibold text-sm mb-2.5">Category</h3>
-            <div className="space-y-2 text-[#6E6A63]">
-              {SHOP_CATEGORIES.map((cat) => (
-                <label key={cat} className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="cat"
-                    checked={category.toLowerCase() === cat.toLowerCase()}
-                    onChange={() => setCategory(cat)}
-                    className="accent-[#1E2522]"
-                  />
-                  {cat}
-                </label>
+            <h2 className="text-sm font-semibold text-[#1E2522] mb-2">Category</h2>
+            <div className="space-y-1.5 text-xs text-[#2B2B2B]">
+              {TYPE_FILTERS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setSelectedType(item.value)}
+                  className={`block w-full text-left px-2.5 py-1.5 rounded transition ${
+                    selectedType === item.value
+                      ? "bg-[#1E2522] text-white"
+                      : "hover:bg-[#EFECE6]"
+                  }`}
+                >
+                  {item.label}
+                </button>
               ))}
             </div>
           </div>
 
           <div>
-            <h3 className="font-semibold text-sm mb-2">Price Range</h3>
-            <input
-              type="range"
-              min="0"
-              max={Math.max(1000, ...products.map((p) => p.price))}
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(Number(e.target.value))}
-              className="w-full accent-[#1E2522]"
-            />
-            <div className="flex justify-between text-[11px] text-[#6E6A63] mt-1">
-              <span>0 EGP</span>
-              <span>Up to {maxPrice} EGP</span>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="font-semibold text-sm mb-2.5">Material</h3>
-            <div className="space-y-2 text-[#6E6A63]">
-              {["All", "Gold-plated", "Ceramic"].map((mat) => (
-                <label key={mat} className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="mat"
-                    checked={material === mat}
-                    onChange={() => setMaterial(mat)}
-                    className="accent-[#1E2522]"
-                  />
-                  {mat}
-                </label>
+            <h2 className="text-sm font-semibold text-[#1E2522] mb-2">Material</h2>
+            <div className="space-y-1.5 text-xs text-[#2B2B2B]">
+              {MATERIAL_FILTERS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setSelectedMaterial(item.value)}
+                  className={`block w-full text-left px-2.5 py-1.5 rounded transition ${
+                    selectedMaterial === item.value
+                      ? "bg-[#1E2522] text-white"
+                      : "hover:bg-[#EFECE6]"
+                  }`}
+                >
+                  {item.label}
+                </button>
               ))}
             </div>
           </div>
         </aside>
 
-        <div className="md:col-span-4">
-          {loadingProducts ? (
-            <div className="py-12 text-center text-xs text-[#6E6A63]">
-              Loading products from Google Sheets...
+        <div>
+          {loadingProducts && products.length === 0 ? (
+            <div className="bg-[#FAF8F5] rounded-xl p-8 border border-[#E2DDD5] text-center text-xs text-[#6E6A63]">
+              Loading...
             </div>
-          ) : filtered.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[#6E6A63] space-y-2">
-              <p>لا توجد منتجات مطابقة للفلاتر الحالية أو لا توجد منتجات في ورقة Products.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setCategory("All");
-                  setMaterial("All");
-                }}
-                className="underline text-[#1E2522]"
-              >
-                Reset Filters
-              </button>
+          ) : filteredProducts.length === 0 ? (
+            <div className="bg-[#FAF8F5] rounded-xl p-8 border border-[#E2DDD5] text-center text-xs text-[#6E6A63]">
+              No products in this category.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {filtered.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-white rounded-lg border border-[#E2DDD5] p-2.5 flex flex-col justify-between space-y-2"
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredProducts.map((product) => (
+                <article
+                  key={product.id}
+                  className="bg-white rounded-xl border border-[#E2DDD5] p-3 flex flex-col justify-between gap-3"
                 >
-                  <Link href={`/product/${item.id}`} className="group block space-y-2">
-                    <div className="aspect-square rounded-md overflow-hidden bg-[#EAE5DC]">
-                      {item.image && (
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                        />
-                      )}
+                  <Link href={`/product/${product.id}`} className="block space-y-2">
+                    <div className="aspect-square rounded-lg overflow-hidden bg-[#FAF8F5]">
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
                     <div>
-                      <h4 className="text-xs font-medium text-[#1E2522] truncate">{item.name}</h4>
-                      <p className="text-xs text-[#6E6A63]">{formatEGP(item.price)}</p>
+                      <h2 className="text-sm font-medium text-[#1E2522]">{product.name}</h2>
+                      <p className="text-xs text-[#6E6A63]">
+                        {product.category || product.subType}
+                      </p>
                     </div>
                   </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => addToCart(item)}
-                    className="w-full bg-[#1E2522] text-white text-[11px] py-1.5 rounded hover:bg-black transition"
-                  >
-                    Add to Cart
-                  </button>
-                </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-xs font-semibold text-[#1E2522]">
+                      {Number(product.price).toFixed(2)} EGP
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => addToCart(product)}
+                      className="bg-[#1E2522] text-white text-xs px-3 py-1.5 rounded hover:bg-black transition"
+                    >
+                      Add to Cart
+                    </button>
+                  </div>
+                </article>
               ))}
             </div>
           )}
@@ -175,9 +152,15 @@ function ShopContent() {
   );
 }
 
-export default function ShopAllPage() {
+export default function ShopPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-xs">Loading Shop...</div>}>
+    <Suspense
+      fallback={
+        <div className="max-w-6xl mx-auto px-4 py-10 text-center text-xs text-[#6E6A63]">
+          Loading...
+        </div>
+      }
+    >
       <ShopContent />
     </Suspense>
   );
